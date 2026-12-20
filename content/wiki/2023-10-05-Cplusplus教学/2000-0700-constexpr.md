@@ -347,6 +347,40 @@ int y = square(n);  // ✅ 这是运行期调用，不是编译期调用
 4. **constexpr 不是"更快"的魔法**：对于小函数，编译器本来就会优化。但对于常量表、预计算等场景很有用。
 5. **需要"必须编译期"才考虑 consteval**：普通工具函数优先写 constexpr，限制更少。
 
+## inline constexpr、变量模板与 static_assert
+
+在多个源文件共用的头文件中，C++17 常用 `inline constexpr` 定义编译期常量：相同且满足 ODR 规则的 inline 变量定义可以出现在多个翻译单元中，并表示同一个实体。inline 并不是要求编译器将代码展开。
+
+C++14 引入变量模板，C++17 起可以配合 `inline constexpr` 使用。串口协议包中经常用变量模板根据字段类型计算负载长度，或判断某个类型是否允许发送。再用 `static_assert` 检查整帧能否放入发送缓冲区，容量不足时就能在编译阶段发现问题。
+
+### 补充示例 6：定义编译期常量及容量变量模板（C++17）
+
+```cpp
+#include <cstddef>
+#include <iostream>
+
+inline constexpr std::size_t kFrameOverhead = 7;
+
+template<std::size_t Payload>
+inline constexpr std::size_t frame_size = Payload + kFrameOverhead;
+
+int main()
+{
+    static_assert(frame_size<10> == 17);
+    static_assert(frame_size<100> <= 107, "frame capacity");
+    std::cout << frame_size<10> << "\n";
+    return 0;
+}
+```
+
+**运行结果**：
+
+```text
+17
+```
+
+实际写头文件时要保持所有翻译单元中的 inline 定义一致；本完整例程以单一源文件演示语法。协议长度上限应结合真实线格式验证。
+
 ## 小结
 
 - `constexpr` 变量必须在编译期确定，可以用作数组大小、模板参数等。
